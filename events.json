@@ -1,6 +1,41 @@
 {
  "events": [
   {
+   "monitor": "主站",
+   "type": 1,
+   "text": "故障",
+   "datetime": 1796124115,
+   "reason": "DNS Resolving problem"
+  },
+  {
+   "monitor": "主站",
+   "type": 2,
+   "text": "恢复",
+   "datetime": 1796123456,
+   "reason": "OK"
+  },
+  {
+   "monitor": "主站",
+   "type": 1,
+   "text": "故障",
+   "datetime": 1796122541,
+   "reason": "DNS Resolving problem"
+  },
+  {
+   "monitor": "主站",
+   "type": 2,
+   "text": "恢复",
+   "datetime": 1796121883,
+   "reason": "OK"
+  },
+  {
+   "monitor": "主站",
+   "type": 1,
+   "text": "故障",
+   "datetime": 1796120971,
+   "reason": "DNS Resolving problem"
+  },
+  {
    "monitor": "内网穿透",
    "type": 99,
    "text": "暂停监控",
