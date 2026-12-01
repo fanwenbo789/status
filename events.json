@@ -4,6 +4,20 @@
    "monitor": "主站",
    "type": 1,
    "text": "故障",
+   "datetime": 1796130267,
+   "reason": "DNS Resolving problem"
+  },
+  {
+   "monitor": "主站",
+   "type": 2,
+   "text": "恢复",
+   "datetime": 1796129914,
+   "reason": "OK"
+  },
+  {
+   "monitor": "主站",
+   "type": 1,
+   "text": "故障",
    "datetime": 1796124115,
    "reason": "DNS Resolving problem"
   },
