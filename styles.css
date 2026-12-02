@@ -376,6 +376,8 @@ html[data-theme="dark"] .theme-icon-moon { display: block; }
 .status-pill.is-down .status-dot { background: var(--down); }
 .status-pill.is-unknown { color: var(--unknown); background: var(--unknown-bg); }
 .status-pill.is-unknown .status-dot { background: var(--unknown); }
+.status-pill.is-paused { color: var(--unknown); background: var(--unknown-bg); }
+.status-pill.is-paused .status-dot { background: var(--unknown); }
 
 .day-status { margin-top: 17px; }
 .day-status-head {
@@ -410,6 +412,7 @@ html[data-theme="dark"] .theme-icon-moon { display: block; }
 .day-bar.is-up { background: var(--up); }
 .day-bar.is-partial { background: var(--warn); }
 .day-bar.is-down { background: var(--down); }
+.day-bar.is-paused { background: var(--empty-bar); opacity: .5; }
 .day-bar.is-empty { background: var(--empty-bar); border: 0; }
 .day-bar:hover { filter: brightness(1.12); }
 .day-bar.is-selected,

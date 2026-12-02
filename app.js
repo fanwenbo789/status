@@ -8,7 +8,7 @@
   var REFRESH_MS = Math.max(30, Number(CONFIG.refreshSeconds) || 60) * 1000;
 
   var STATUS = {
-    0: { text: '暂停', cls: 'unknown' },
+    0: { text: '暂停', cls: 'paused' },
     1: { text: '待检查', cls: 'unknown' },
     2: { text: '正常', cls: 'up' },
     8: { text: '疑似故障', cls: 'down' },
@@ -265,11 +265,67 @@
       });
     });
     logs.sort(function (a, b) { return b.datetime - a.datetime; });
-    return logs.slice(0, 20);
+    return logs.slice(0, 50);
+  }
+
+  function logTimeline(monitor, now) {
+    var logs = (monitor.logs || []).filter(function (log) {
+      return log.type === 1 || log.type === 2;
+    }).sort(function (a, b) { return a.datetime - b.datetime; });
+    if (!logs.length) return null;
+    var intervals = [];
+    for (var i = 0; i < logs.length; i++) {
+      var start = logs[i].datetime;
+      var end = i + 1 < logs.length ? logs[i + 1].datetime : now;
+      if (end <= start) continue;
+      intervals.push({ start: start, end: end, up: logs[i].type === 2 });
+    }
+    if (!intervals.length) return null;
+    return { intervals: intervals, first: intervals[0].start };
+  }
+
+  function logUptimeForDay(timeline, day, now) {
+    var start = Number(day.start);
+    var end = Math.min(Number(day.end), now);
+    var from = Math.max(start, timeline.first);
+    if (!isFinite(start) || !isFinite(end) || end <= from) return null;
+    var covered = end - from;
+    if (covered <= 0) return null;
+    if (covered / (Number(day.end) - start) < 0.8) return null;
+    var up = 0;
+    timeline.intervals.forEach(function (interval) {
+      var lo = Math.max(from, interval.start);
+      var hi = Math.min(end, interval.end);
+      if (hi > lo && interval.up) up += hi - lo;
+    });
+    return up / covered * 100;
+  }
+
+  function applyLogDays(monitor, days) {
+    if (monitor.status === 0) return days;
+    var now = Math.floor(Date.now() / 1000);
+    var timeline = logTimeline(monitor, now);
+    if (!timeline) return days;
+    var inconsistent = false;
+    days.forEach(function (day) {
+      if (day.uptime === null || day.uptime > 0.005) return;
+      var value = logUptimeForDay(timeline, day, now);
+      if (value !== null && value > 0.005) {
+        day.uptime = value;
+        inconsistent = true;
+      }
+    });
+    if (inconsistent) {
+      days.forEach(function (day) {
+        if (day.uptime === null || day.uptime > 0.005) return;
+        if (logUptimeForDay(timeline, day, now) === null) day.uptime = null;
+      });
+    }
+    return days;
   }
 
   function normalizeMonitor(monitor, starts, ends) {
-    return {
+    var normalized = {
       id: monitor.id,
       name: monitor.friendly_name || '未命名监控',
       url: safeUrl(monitor.url),
@@ -280,6 +336,8 @@
       latency: parseLatency(monitor),
       logs: normalizeLogs(monitor)
     };
+    normalized.days = applyLogDays(normalized, normalized.days);
+    return normalized;
   }
 
   function overallFor(monitors) {
@@ -326,6 +384,27 @@
     }
   }
 
+  function statusCounts(monitors) {
+    var counts = { up: 0, down: 0, paused: 0, unknown: 0 };
+    monitors.forEach(function (monitor) {
+      if (monitor.status === 2) counts.up++;
+      else if (monitor.status === 8 || monitor.status === 9) counts.down++;
+      else if (monitor.status === 0) counts.paused++;
+      else counts.unknown++;
+    });
+    return counts;
+  }
+
+  function statusSummary(monitors) {
+    var counts = statusCounts(monitors);
+    var parts = [];
+    if (counts.down) parts.push(counts.down + ' 项故障');
+    if (counts.paused) parts.push(counts.paused + ' 项暂停');
+    if (counts.unknown) parts.push(counts.unknown + ' 项待检查');
+    if (counts.up) parts.push(counts.up + ' 项正常');
+    return parts.join(' · ');
+  }
+
   function renderOverall(data, monitors) {
     var overall = data && data.overall;
     if (overall !== 'up' && overall !== 'partial' && overall !== 'down' && overall !== 'empty') {
@@ -341,8 +420,13 @@
     };
     applyOverallStatus(overall);
     var label = labels[overall] || '状态未知';
+    if (overall === 'down') {
+      var counts = statusCounts(monitors);
+      if (counts.up || counts.paused || counts.unknown) label = '部分服务出现故障';
+    }
     if (text.textContent !== label) text.textContent = label;
-    $('#updated').textContent = formatGenerated(data && data.generated);
+    $('#updated').textContent = formatGenerated(data && data.generated) +
+      (monitors.length ? ' · ' + statusSummary(monitors) : '');
   }
 
   function summarizeDays(days) {
@@ -356,18 +440,24 @@
 
   function renderDays(monitor) {
     var days = monitor.days || [];
+    var paused = monitor.status === 0;
     var hasGaps = days.some(function (day) { return day.uptime === null; });
     var summary = summarizeDays(days);
     var box = el('div', 'day-status');
     var head = el('div', 'day-status-head');
-    head.appendChild(el('span', 'day-status-label', hasGaps ? '自创建可用率' : '30 天可用率'));
-    head.appendChild(el('span', 'day-status-value', formatPct(summary)));
+    head.appendChild(el('span', 'day-status-label', paused ? '监控状态' : (hasGaps ? '自创建可用率' : '30 天可用率')));
+    head.appendChild(el('span', 'day-status-value', paused ? '已暂停' : formatPct(summary)));
     box.appendChild(head);
 
     var bars = el('div', 'day-bars');
     bars.setAttribute('role', 'group');
     bars.setAttribute('aria-label', '最近 30 天状态');
     var buttons = [];
+
+    function dayStatusFor(day) {
+      if (paused) return { text: '暂停', cls: 'paused' };
+      return dayStatus(day.uptime);
+    }
 
     function clearSelection() {
       for (var i = 0; i < buttons.length; i++) {
@@ -377,12 +467,12 @@
     }
 
     function selectDay(day, button, event) {
-      var status = dayStatus(day.uptime);
+      var status = dayStatusFor(day);
       var nodes = [
         el('span', 'tooltip-status is-' + status.cls, status.text),
-        el('span', 'tooltip-time', formatShortTime(day.start) + ' – ' + formatShortTime(day.end)),
-        el('span', 'tooltip-value', day.uptime === null ? '—' : formatPct(day.uptime))
+        el('span', 'tooltip-time', formatShortTime(day.start) + ' – ' + formatShortTime(day.end))
       ];
+      if (!paused) nodes.push(el('span', 'tooltip-value', day.uptime === null ? '—' : formatPct(day.uptime)));
       var rect = button.getBoundingClientRect();
       var x = event && event.clientX > 0 ? event.clientX : rect.left + rect.width / 2;
       var y = event && event.clientY > 0 ? event.clientY : rect.top;
@@ -397,7 +487,7 @@
     }
 
     days.forEach(function (day, index) {
-      var status = dayStatus(day.uptime);
+      var status = dayStatusFor(day);
       var button = document.createElement('button');
       button.type = 'button';
       button.className = 'day-bar is-' + status.cls;
@@ -405,7 +495,7 @@
       button.tabIndex = index === days.length - 1 ? 0 : -1;
       var range = formatShortTime(day.start) + ' – ' + formatShortTime(day.end);
       var text = status.text + ' · ' + range;
-      if (day.uptime !== null) text += ' · ' + formatPct(day.uptime);
+      if (!paused && day.uptime !== null) text += ' · ' + formatPct(day.uptime);
       button.setAttribute('aria-label', text);
       button.addEventListener('focus', function () {
         for (var i = 0; i < buttons.length; i++) {
@@ -644,6 +734,11 @@
     title.appendChild(titleRow);
 
     head.appendChild(title);
+    var status = statusFor(monitor.status);
+    var pill = el('span', 'status-pill is-' + status.cls);
+    pill.appendChild(el('span', 'status-dot'));
+    pill.appendChild(document.createTextNode(status.text));
+    head.appendChild(pill);
     card.appendChild(head);
     card.appendChild(renderDays(monitor));
     var latency = renderLatency(monitor);
@@ -769,7 +864,7 @@
     box.textContent = message;
     box.hidden = false;
     if (!state.data) {
-      applyOverallStatus('down');
+      applyOverallStatus('empty');
       $('.overall-text').textContent = '状态获取失败';
       $('#updated').textContent = '最后更新：—';
       clear($('#monitors'));
