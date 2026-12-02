@@ -4,6 +4,41 @@
    "monitor": "主站",
    "type": 1,
    "text": "故障",
+   "datetime": 1796226520,
+   "reason": "DNS Resolving problem"
+  },
+  {
+   "monitor": "主站",
+   "type": 2,
+   "text": "恢复",
+   "datetime": 1796226166,
+   "reason": "OK"
+  },
+  {
+   "monitor": "主站",
+   "type": 1,
+   "text": "故障",
+   "datetime": 1796220986,
+   "reason": "DNS Resolving problem"
+  },
+  {
+   "monitor": "主站",
+   "type": 2,
+   "text": "恢复",
+   "datetime": 1796220630,
+   "reason": "OK"
+  },
+  {
+   "monitor": "追番数据同步",
+   "type": 1,
+   "text": "故障",
+   "datetime": 1796218232,
+   "reason": "Not Found"
+  },
+  {
+   "monitor": "主站",
+   "type": 1,
+   "text": "故障",
    "datetime": 1796210253,
    "reason": "DNS Resolving problem"
   },
