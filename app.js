@@ -342,8 +342,13 @@
 
   function overallFor(monitors) {
     if (!monitors.length) return 'empty';
-    if (monitors.some(function (m) { return m.status === 8 || m.status === 9; })) return 'down';
-    if (monitors.some(function (m) { return m.status !== 2; })) return 'partial';
+    var active = monitors.filter(function (m) { return m.status !== 0; });
+    if (!active.length) return 'partial';
+    var down = active.filter(function (m) { return m.status === 8 || m.status === 9; }).length;
+    if (down === active.length) return 'down';
+    if (down > 0) return 'partial';
+    if (monitors.some(function (m) { return m.status === 0; })) return 'partial';
+    if (active.some(function (m) { return m.status !== 2; })) return 'partial';
     return 'up';
   }
 
@@ -419,11 +424,10 @@
       empty: '暂无监控数据'
     };
     applyOverallStatus(overall);
+    var counts = statusCounts(monitors);
     var label = labels[overall] || '状态未知';
-    if (overall === 'down') {
-      var counts = statusCounts(monitors);
-      if (counts.up || counts.paused || counts.unknown) label = '部分服务出现故障';
-    }
+    if (overall === 'partial' && counts.down) label = '部分服务出现故障';
+    else if (overall === 'down') label = '服务出现故障';
     if (text.textContent !== label) text.textContent = label;
     $('#updated').textContent = formatGenerated(data && data.generated) +
       (monitors.length ? ' · ' + statusSummary(monitors) : '');
